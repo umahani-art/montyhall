@@ -1,0 +1,93 @@
+---
+title: "Function Demo - ASU Salary Project"
+output:
+  html_document:
+    theme: readable
+    toc: true
+params:
+  url:
+    value: "https://docs.google.com/spreadsheets/d/1RoiO9bfpbXowprWdZrgtYXG9_WuK3NFemwlvDGdym7E/export?gid=1335284952&format=csv"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+
+library(dplyr)
+library(knitr)
+library(scales)
+
+# If your utils.R uses gender packages, this keeps it safe.
+# (If not installed, add_gender() will still work if you wrote it robustly;
+# otherwise install: install.packages("gender")
+suppressWarnings({
+  if (requireNamespace("gender", quietly = TRUE)) library(gender)
+})
+
+# Make sourcing reliable when knitting
+knitr::opts_knit$set(root.dir = getwd())
+
+# Load your helper functions
+source("utils.R")
+```
+
+```{r load-data}
+URL <- params$url
+d <- read.csv(URL, stringsAsFactors = FALSE)
+head(d)
+```
+
+
+```{r demo-fix-salary}
+d1 <- fix_salary(d, salary_var = "Salary")
+head(d1[, c("Salary", "salary_num")])
+summary(d1$salary_num)
+```
+
+
+```{r demo-get-first-name}
+get_first_name("ABBASI, Mohammad")
+get_first_name("Jose Maria Reynaldo Apollo Arquiza")
+get_first_name(d$Full.Name[1])
+```
+
+
+```{r demo-add-gender}
+d2 <- add_gender(d1, name_var = "Full.Name")
+head(d2[, c("Full.Name", "first_name", "gender")])
+table(d2$gender)
+```
+
+```{r demo-add-titles}
+d3 <- add_titles(d2, job_var = "Job.Description")
+head(d3[, c("Job.Description", "title")])
+table(d3$title)
+```
+
+
+```{r demo-full-time-salary}
+d4 <- add_full_time_salary(d3, salary_num_var = "salary_num", fte_var = "FTE")
+head(d4[, c("Salary", "salary_num", "FTE", "salary_ft")])
+summary(d4$salary_ft)
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

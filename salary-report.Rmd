@@ -1,0 +1,163 @@
+---
+title: "ASU Salary Report"
+output:
+  html_document:
+    theme: readable
+    highlight: zenburn
+    toc: true
+params:
+  url: "https://docs.google.com/spreadsheets/d/1RoiO9bfpbXowprWdZrgtYXG9_WuK3NFemwlvDGdym7E/export?gid=1335284952&format=csv"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE
+)
+
+# Make knitting more reliable for source("utils.R")
+knitr::opts_knit$set(root.dir = getwd())
+
+library(dplyr)
+library(ggplot2)
+library(knitr)
+library(scales)
+
+# Only load gender if installed (prevents knit errors on other machines)
+suppressWarnings({
+  if (requireNamespace("gender", quietly = TRUE)) library(gender)
+})
+
+source("utils.R")
+```
+
+### 1) Load Data
+
+```{r}
+URL <- params$url
+d <- read.csv(URL, stringsAsFactors = FALSE)
+```
+
+### 2) Quick Data Check
+```{r}
+names(d)
+str(d)
+head(d)
+```
+
+### 3) Wrangle / Clean
+```{r}
+d <- fix_salary(d, salary_var = "Salary")
+d <- add_gender(d, name_var = "Full.Name")
+d <- add_titles(d, job_var = "Job.Description")
+d <- add_full_time_salary(d, salary_num_var = "salary_num", fte_var = "FTE")
+
+# Quick checks
+dplyr::glimpse(d)
+table(d$gender, useNA = "ifany")
+table(d$title, useNA = "ifany")
+summary(d$salary_ft)
+```
+
+### 4) Departments 
+```{r pick-departments}
+dept_counts <- d %>%
+  dplyr::count(Department.Description, sort = TRUE) %>%
+  dplyr::filter(!is.na(Department.Description))
+
+units <- dept_counts %>%
+  dplyr::slice_head(n = 10) %>%
+  dplyr::pull(Department.Description)
+
+if (length(units) == 0) stop
+```
+
+### 5) Department Loop
+```{r debug-units, echo=TRUE}
+print(head(dept_counts, 20))
+cat("Jumlah dept sebelum filter:", nrow(dept_counts), "\n")
+cat("Jumlah units:", length(units), "\n")
+print(head(units, 20))
+str(units)
+```
+
+```{r}
+for (u in units) {
+
+  cat(paste0("## ", u, "\n\n"))
+
+  d_unit <- d %>% dplyr::filter(Department.Description == u)
+
+  # -------------------------
+  # Salary Distribution Plot
+  # -------------------------
+  p <- ggplot(d_unit, aes(x = salary_ft, fill = gender)) +
+    geom_histogram(bins = 20, alpha = 0.6, position = "identity") +
+    labs(
+      title = paste("Full-Time Salary Distribution -", u),
+      x = "Full-Time Salary",
+      y = "Count"
+    ) +
+    theme_minimal()
+
+  print(p)
+  cat("\n\n")
+
+  # -------------------------
+  # Salary Summary Table
+  # -------------------------
+  summary_table <- d_unit %>%
+    group_by(title, gender) %>%
+    summarise(
+      n = n(),
+      min_salary = min(salary_ft, na.rm = TRUE),
+      median_salary = median(salary_ft, na.rm = TRUE),
+      max_salary = max(salary_ft, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    mutate(
+      min_salary = scales::dollar(min_salary),
+      median_salary = scales::dollar(median_salary),
+      max_salary = scales::dollar(max_salary)
+    ) %>%
+    arrange(desc(n))
+
+  cat("### Pay Range by Rank and Gender\n\n")
+  print(knitr::kable(summary_table, format = "html"))
+  cat("\n\n")
+
+  # -------------------------
+  # Top 5 Salaries
+  # -------------------------
+  top5 <- d_unit %>%
+    arrange(desc(salary_ft)) %>%
+    slice_head(n = 5) %>%
+    mutate(salary_ft = scales::dollar(salary_ft)) %>%
+    select(Full.Name, Job.Description, salary_ft, FTE)
+
+  cat("### Top Five Salaries\n\n")
+  print(knitr::kable(top5, format = "html"))
+
+  cat("\n\n---\n\n")
+}
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
